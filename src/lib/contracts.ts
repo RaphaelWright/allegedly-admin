@@ -111,6 +111,17 @@ export const reports = page(report);
 export const reportDetail = report.extend({
   details: z.string(),
   email: z.string().nullable(),
+  /** Leaks only: where the copy was, its code, and the guest it belongs to. */
+  place: z.string().nullable().default(null),
+  code: z.string().nullable().default(null),
+  guest: z
+    .object({
+      name: z.string().nullable(),
+      removed: z.boolean(),
+      account: z.object({ ...person, suspended: z.boolean() }).nullable(),
+    })
+    .nullable()
+    .default(null),
   about: story.nullable(),
   actions: z.array(action),
 });

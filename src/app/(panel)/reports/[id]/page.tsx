@@ -6,13 +6,15 @@ import { History, Stamp, StoryFacts } from "@/components/Records";
 import { closeReport } from "@/lib/actions";
 import { idOf, load } from "@/lib/api";
 import { reportDetail } from "@/lib/contracts";
-import { reasonName, short, time, whyName } from "@/lib/words";
+import { nameOf, reasonName, short, time, whyName } from "@/lib/words";
 
 export const metadata = { title: "Report" };
 export default async function Page({ params }: PageProps<"/reports/[id]">) {
   const id = idOf((await params).id);
   const report = await load("reports/" + id, reportDetail);
-  const { about } = report;
+  const { about, guest } = report;
+  // Sent by the creator about a guest, not by a guest about the story.
+  const leak = report.reason === "leak";
   return (
     <>
       <p className="crumb">
@@ -47,12 +49,25 @@ export default async function Page({ params }: PageProps<"/reports/[id]">) {
             <dt>Sent</dt>
             <dd>{time(report.createdAt)}</dd>
           </div>
-          <div>
-            <dt>About them</dt>
-            <dd>
-              {report.aboutMe ? "Yes, they say it is" : "They didn’t say so"}
-            </dd>
-          </div>
+          {leak ? (
+            <>
+              <div>
+                <dt>Seen at</dt>
+                <dd className="said">{report.place}</dd>
+              </div>
+              <div>
+                <dt>Code on it</dt>
+                <dd>{report.code ?? "None given"}</dd>
+              </div>
+            </>
+          ) : (
+            <div>
+              <dt>About them</dt>
+              <dd>
+                {report.aboutMe ? "Yes, they say it is" : "They didn’t say so"}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Reply to</dt>
             <dd>
@@ -66,11 +81,50 @@ export default async function Page({ params }: PageProps<"/reports/[id]">) {
             </dd>
           </div>
           <div>
-            <dt>Version they saw</dt>
+            <dt>{leak ? "Version at the time" : "Version they saw"}</dt>
             <dd>{report.version}</dd>
           </div>
         </dl>
       </section>
+      {leak && (
+        <section>
+          <h2>Whose copy</h2>
+          {guest ? (
+            <>
+              <p>
+                The code belongs to {guest.name ?? "a guest who gave no name"}
+                {guest.removed && ", since removed by the creator"}. Guests
+                choose their own names, and a mark can be faked, so this alone
+                proves nothing.
+              </p>
+              {guest.account ? (
+                <>
+                  <p>
+                    They kept the story with the account{" "}
+                    <Link href={"/accounts/" + guest.account.id}>
+                      {nameOf(guest.account)}
+                    </Link>
+                    .
+                  </p>
+                  <DecideAccount
+                    id={guest.account.id}
+                    suspended={guest.account.suspended}
+                    report={id}
+                  />
+                </>
+              ) : (
+                <p>No account is tied to them, so there is none to suspend.</p>
+              )}
+            </>
+          ) : (
+            <p>
+              {report.code
+                ? "The code matches no guest of this story, or that guest is gone."
+                : "Without a code there is no telling."}
+            </p>
+          )}
+        </section>
+      )}
       {about ? (
         <>
           <section>
@@ -81,19 +135,22 @@ export default async function Page({ params }: PageProps<"/reports/[id]">) {
             <StoryFacts story={about} />
             <OpenStory id={about.id} report={id} />
           </section>
-          <section>
-            <h2>Decide</h2>
-            <DecideStory
-              id={about.id}
-              removed={about.removedAt !== null}
-              report={id}
-            />
-            <DecideAccount
-              id={about.owner.id}
-              suspended={about.owner.suspended}
-              report={id}
-            />
-          </section>
+          {/* The creator sent a leak report, so it is no case against them. */}
+          {!leak && (
+            <section>
+              <h2>Decide</h2>
+              <DecideStory
+                id={about.id}
+                removed={about.removedAt !== null}
+                report={id}
+              />
+              <DecideAccount
+                id={about.owner.id}
+                suspended={about.owner.suspended}
+                report={id}
+              />
+            </section>
+          )}
         </>
       ) : (
         <section>

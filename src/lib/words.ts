@@ -8,6 +8,7 @@ const reasons: Record<string, string> = {
   hate: "Hate",
   impersonation: "Impersonation",
   other: "Something else",
+  leak: "A copy got out",
 };
 export const reasonName = (key: string) => reasons[key] ?? key;
 
